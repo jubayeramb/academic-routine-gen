@@ -1,0 +1,105 @@
+{
+  "timeSlots": {
+    "theory": [
+      { "id": "T1", "start": "08:30:AM", "end": "10:00:AM", "slot": 1 },
+      { "id": "T2", "start": "10:00:AM", "end": "11:30:AM", "slot": 2 },
+      { "id": "T3", "start": "11:30:AM", "end": "01:00:PM", "slot": 3 }
+    ],
+    "lab": [
+      { "id": "L1", "start": "08:30:AM", "end": "11:30:AM", "slot": 1 },
+      { "id": "L2", "start": "01:30:PM", "end": "04:30:PM", "slot": 2 }
+    ]
+  },
+  "weekDays": ["Sat", "Sun", "Mon"],
+  "weekendDays": ["Thu"],
+  "rooms": {
+    "theory": {
+      "count": 3,
+      "rooms": ["TR101", "TR102", "TR103"]
+    },
+    "lab": {
+      "count": 2,
+      "rooms": ["LR101", "LR102"]
+    }
+  },
+  "teachers": [
+    {
+      "id": "jarin.cse",
+      "name": "Jarin",
+      "priority": 1,
+      "preferredCourses": ["CSE 207", "CSE 206", "CSE 106"],
+      "maxCourses": 3,
+      "preferredDays": ["Sat", "Mon"]
+    },
+    {
+      "id": "zahidul.cse",
+      "name": "Zahidul",
+      "priority": 1,
+      "preferredCourses": ["CSE 207", "CSE 208"],
+      "maxCourses": 2,
+      "preferredDays": ["Sat", "Mon"]
+    },
+    {
+      "id": "fahimul.cse",
+      "name": "Fahimul",
+      "priority": 2,
+      "preferredCourses": ["CSE 208", "CSE 100", "CSE 106 Lab"],
+      "maxCourses": 3,
+      "preferredDays": ["Sun", "Mon"]
+    }
+  ],
+  "coursesToSchedule": [
+    {
+      "courseCode": "CSE 207",
+      "title": "Algorithms",
+      "credits": 3.0,
+      "type": "theory",
+      "batch": "241",
+      "sections": [
+        { "sectionId": "241_D1", "enrolledStudents": 40, "sessionsPerWeek": 2 },
+        { "sectionId": "241_D2", "enrolledStudents": 40, "sessionsPerWeek": 2 }
+      ]
+    },
+    {
+      "courseCode": "CSE 208",
+      "title": "Algorithms Lab",
+      "credits": 1.5,
+      "type": "lab",
+      "batch": "241",
+      "sections": [
+        { "sectionId": "241_D1", "enrolledStudents": 40, "sessionsPerWeek": 1 },
+        { "sectionId": "241_D2", "enrolledStudents": 40, "sessionsPerWeek": 1 }
+      ]
+    },
+    {
+      "courseCode": "CSE 100",
+      "title": "Computational Thinking",
+      "credits": 1.5,
+      "type": "lab",
+      "batch": "250",
+      "sections": [
+        { "sectionId": "250_D1", "enrolledStudents": 40, "sessionsPerWeek": 1 }
+      ]
+    },
+    {
+      "courseCode": "CSE 106",
+      "title": "Discrete Mathematics",
+      "credits": 3.0,
+      "type": "theory",
+      "batch": "250",
+      "sections": [
+        { "sectionId": "250_D1", "enrolledStudents": 40, "sessionsPerWeek": 2 }
+      ]
+    },
+    {
+      "courseCode": "CSE 106 Lab",
+      "title": "Discrete Mathematics Lab",
+      "credits": 1.5,
+      "type": "lab",
+      "batch": "250",
+      "sections": [
+        { "sectionId": "250_D1", "enrolledStudents": 40, "sessionsPerWeek": 1 }
+      ]
+    }
+  ]
+}
