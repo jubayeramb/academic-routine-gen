@@ -90,12 +90,20 @@ interface SearchState {
 }
 
 const DEFAULT_INPUT_FILE = "input.json";
+let DEBUG_MODE = false;
+
+function debug(...args: any[]): void {
+  if (DEBUG_MODE) {
+    console.log("[DEBUG]", ...args);
+  }
+}
 
 function loadInput(inputPath: string): RawInput {
   const resolved = path.isAbsolute(inputPath)
     ? inputPath
     : path.join(process.cwd(), inputPath);
   const rawContent = readFileSync(resolved, "utf8");
+  debug("Loading input from:", resolved);
   return JSON.parse(rawContent) as RawInput;
 }
 
@@ -263,10 +271,12 @@ function normalizeArrayCourses(rawCourses: unknown): {
 }
 
 function normalizeInput(raw: RawInput): NormalizedInput {
+  debug("\n=== CHECKPOINT: Normalizing Input ===");
   const weekDays = ensureArray<string>(raw.weekDays);
   if (!weekDays.length) {
     throw new Error("weekDays must be a non-empty array");
   }
+  debug("Week days:", weekDays);
   const dayIndexMap = new Map<string, number>();
   weekDays.forEach((day, index) => dayIndexMap.set(day, index));
 
@@ -318,6 +328,11 @@ function normalizeInput(raw: RawInput): NormalizedInput {
     labClasses = labClasses.length ? labClasses.concat(labDemands) : labDemands;
   }
 
+  debug(`Theory slots created: ${theorySlots.length}`);
+  debug(`Lab slots created: ${labSlots.length}`);
+  debug(`Theory classes to schedule: ${theoryClasses.length}`);
+  debug(`Lab classes to schedule: ${labClasses.length}`);
+
   return { weekDays, theorySlots, labSlots, theoryClasses, labClasses };
 }
 
@@ -328,16 +343,18 @@ function canUseDay(
 ): boolean {
   const dayMap = usage.get(batchId);
   if (!dayMap) {
-    return true;
+    return true; // No days used yet, any day is fine
   }
-  if ((dayMap.get(dayIndex) ?? 0) > 0) {
-    return true;
-  }
+
+  // Check if any already used day is consecutive to this day
   for (const existingDay of dayMap.keys()) {
     if (Math.abs(existingDay - dayIndex) === 1) {
-      return false;
+      return false; // Consecutive day found
     }
   }
+
+  // If we reach here, no consecutive days, so it's allowed
+  // (whether it's a new day or reusing an existing day)
   return true;
 }
 
@@ -505,6 +522,7 @@ function allocateLabs(
 }
 
 function findMaxSchedule(input: NormalizedInput): ScheduleResult {
+  debug("\n=== CHECKPOINT: Starting Schedule Search ===");
   const state: SearchState = {
     usedTheorySlots: new Array<boolean>(input.theorySlots.length).fill(false),
     theoryAssignments: [],
@@ -520,30 +538,87 @@ function findMaxSchedule(input: NormalizedInput): ScheduleResult {
     unassignedLab: [...input.labClasses],
   };
 
+  // Calculate lab demand per batch for better sorting
+  const labDemandPerBatch = new Map<string, number>();
+  for (const labClass of input.labClasses) {
+    const current = labDemandPerBatch.get(labClass.batchId) ?? 0;
+    labDemandPerBatch.set(labClass.batchId, current + 1);
+  }
+
   const theoryClasses = [...input.theoryClasses];
   theoryClasses.sort((a, b) => {
-    if (a.batchId === b.batchId) {
-      if (a.sectionId === b.sectionId) {
-        // Sort by session number so session 1 comes before session 2
-        return (a.sessionNumber ?? 0) - (b.sessionNumber ?? 0);
-      }
+    // First, sort by lab demand (descending) - batches with more labs should be scheduled first
+    const labDemandA = labDemandPerBatch.get(a.batchId) ?? 0;
+    const labDemandB = labDemandPerBatch.get(b.batchId) ?? 0;
+    if (labDemandA !== labDemandB) {
+      return labDemandB - labDemandA; // Higher lab demand first
+    }
+
+    // Then by batch ID
+    if (a.batchId !== b.batchId) {
+      return a.batchId.localeCompare(b.batchId);
+    }
+
+    // Then by section ID
+    if (a.sectionId !== b.sectionId) {
       return (a.sectionId ?? "").localeCompare(b.sectionId ?? "");
     }
-    return a.batchId.localeCompare(b.batchId);
+
+    // Finally by session number
+    return (a.sessionNumber ?? 0) - (b.sessionNumber ?? 0);
   });
 
+  debug("Sorted theory classes:");
+  if (DEBUG_MODE) {
+    theoryClasses.slice(0, 5).forEach((tc) => {
+      debug(`  - ${tc.label} (${tc.sectionId}, Session ${tc.sessionNumber})`);
+    });
+    if (theoryClasses.length > 5) {
+      debug(`  ... and ${theoryClasses.length - 5} more`);
+    }
+  }
+
+  let iterationCount = 0;
   const dfs = (index: number): void => {
+    iterationCount++;
+
+    // Show iteration count and current path more frequently
+    if (DEBUG_MODE && iterationCount % 100 === 0) {
+      const currentPath = state.theoryAssignments
+        .slice(-5)
+        .map((a) => `${a.label}@${a.slot.day}`)
+        .join(" → ");
+      debug(
+        `\n[Iteration ${iterationCount}] Depth: ${index}/${theoryClasses.length}, Assigned: ${state.theoryAssignments.length}, Best: ${best.totalAssigned}`
+      );
+      debug(`Current path (last 5): ${currentPath || "(empty)"}`);
+    }
+
     const remainingTheory = theoryClasses.length - index;
     const optimisticTotal =
       state.theoryAssignments.length +
       remainingTheory +
       input.labClasses.length;
     if (optimisticTotal <= best.totalAssigned) {
+      if (DEBUG_MODE && index < 5) {
+        debug(
+          `  Pruning: optimistic total ${optimisticTotal} <= best ${best.totalAssigned}`
+        );
+      }
       return;
     }
 
     if (index === theoryClasses.length) {
+      debug(`\n=== CHECKPOINT: All theory classes processed ===`);
+      debug(`Theory assignments: ${state.theoryAssignments.length}`);
       const availability = buildBatchDayAvailability(state.batchDayUsage);
+      debug(
+        `Batch day availability:`,
+        Array.from(availability.entries())
+          .map(([batch, days]) => `${batch}: [${Array.from(days).join(", ")}]`)
+          .join(", ")
+      );
+
       const labSchedule = allocateLabs(
         input.labClasses,
         input.labSlots,
@@ -551,7 +626,13 @@ function findMaxSchedule(input: NormalizedInput): ScheduleResult {
       );
       const total =
         state.theoryAssignments.length + labSchedule.assignments.length;
+      debug(
+        `Lab assignments: ${labSchedule.assignments.length}/${input.labClasses.length}`
+      );
+      debug(`Total: ${total}, Previous best: ${best.totalAssigned}`);
+
       if (total > best.totalAssigned) {
+        debug(`✓ New best solution found: ${total}`);
         best.totalAssigned = total;
         best.theoryAssignments = state.theoryAssignments.map((assignment) => ({
           ...assignment,
@@ -573,16 +654,30 @@ function findMaxSchedule(input: NormalizedInput): ScheduleResult {
     }
 
     const demand = theoryClasses[index];
+    if (DEBUG_MODE && index < 10) {
+      const currentPath = state.theoryAssignments
+        .map((a) => `${a.label}@${a.slot.day}`)
+        .join(" → ");
+      debug(
+        `\n--- [${index + 1}/${theoryClasses.length}] Processing: ${
+          demand.label
+        } (Batch: ${demand.batchId}, Section: ${demand.sectionId || "N/A"}) ---`
+      );
+      debug(`Current path: ${currentPath || "(empty)"}`);
+    }
     let couldAssign = false;
+    let triedSlots = 0;
+    let constraintBlocks = { batch: 0, section: 0 };
+
     for (let slotIdx = 0; slotIdx < input.theorySlots.length; slotIdx += 1) {
       if (state.usedTheorySlots[slotIdx]) {
         continue;
       }
       const slot = input.theorySlots[slotIdx];
-      if (!canUseDay(demand.batchId, slot.dayIndex, state.batchDayUsage)) {
-        continue;
-      }
-      // Check if this section can be scheduled on this day (non-consecutive constraint)
+      triedSlots++;
+
+      // Only check section-level constraint (non-consecutive sessions of the same section)
+      // We don't prevent the batch from having consecutive days (different sections can be consecutive)
       if (
         demand.sectionId &&
         !canScheduleSection(
@@ -591,9 +686,16 @@ function findMaxSchedule(input: NormalizedInput): ScheduleResult {
           state.sectionSchedule
         )
       ) {
+        constraintBlocks.section++;
         continue;
       }
       couldAssign = true;
+
+      if (DEBUG_MODE && index < 10) {
+        debug(`  ✓ Assigning to: ${slot.day} ${slot.slotId} ${slot.roomId}`);
+        debug(`  Path length now: ${state.theoryAssignments.length + 1}`);
+      }
+
       state.usedTheorySlots[slotIdx] = true;
       state.theoryAssignments.push({ ...demand, slot });
       addDayUsage(demand.batchId, slot.dayIndex, state.batchDayUsage);
@@ -611,6 +713,13 @@ function findMaxSchedule(input: NormalizedInput): ScheduleResult {
       removeDayUsage(demand.batchId, slot.dayIndex, state.batchDayUsage);
       state.theoryAssignments.pop();
       state.usedTheorySlots[slotIdx] = false;
+    }
+
+    if (DEBUG_MODE && index < 10 && !couldAssign) {
+      debug(
+        `  ✗ Could not assign (tried ${triedSlots} slots, blocked by: batch=${constraintBlocks.batch}, section=${constraintBlocks.section})`
+      );
+      debug(`  Backtracking...`);
     }
 
     if (!couldAssign) {
@@ -758,24 +867,40 @@ function printSchedule(result: ScheduleResult, weekDays: string[]): void {
   console.log("\n" + "=".repeat(80));
 }
 
-function parseArgs(argv: string[]): { inputPath: string } {
+function parseArgs(argv: string[]): { inputPath: string; debug: boolean } {
   let inputPath = DEFAULT_INPUT_FILE;
+  let enableDebug = false;
   for (let idx = 0; idx < argv.length; idx += 1) {
     const arg = argv[idx];
     if (arg === "-i" || arg === "--input") {
       inputPath = argv[idx + 1] ?? inputPath;
       idx += 1;
+    } else if (arg === "-d" || arg === "--debug") {
+      enableDebug = true;
     }
   }
-  return { inputPath };
+  return { inputPath, debug: enableDebug };
 }
 
 function main(): void {
   try {
-    const { inputPath } = parseArgs(process.argv.slice(2));
+    const { inputPath, debug: enableDebug } = parseArgs(process.argv.slice(2));
+    DEBUG_MODE = enableDebug;
+
+    if (DEBUG_MODE) {
+      console.log("\n🔍 DEBUG MODE ENABLED\n");
+    }
+
     const rawInput = loadInput(inputPath);
     const normalized = normalizeInput(rawInput);
     const result = findMaxSchedule(normalized);
+
+    if (DEBUG_MODE) {
+      debug("\n=== CHECKPOINT: Search Complete ===");
+      debug(`Total DFS iterations: (see above)`);
+      debug(`Final best solution: ${result.totalAssigned} sessions`);
+    }
+
     printSchedule(result, normalized.weekDays);
   } catch (error) {
     console.error(
@@ -787,7 +912,9 @@ function main(): void {
 }
 
 if (require.main === module) {
+  console.time("Total Execution Time");
   main();
+  console.timeEnd("Total Execution Time");
 }
 
 export { allocateLabs, findMaxSchedule, normalizeInput, printSchedule };

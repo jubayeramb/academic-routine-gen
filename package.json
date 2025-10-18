@@ -1,10 +1,15 @@
 {
-  "name": "gub-academic-routine-gen",
+  "name": "academic-routine-gen",
   "version": "1.0.0",
   "description": "",
   "main": "index.js",
+  "type": "module",
+  "private": true,
   "scripts": {
-    "test": "tsx routine-combination.ts --input sample-input.json"
+    "test": "tsx routine-combination.ts --input sample-input.json",
+    "debug": "tsx routine-combination.ts --input sample-input.json --debug",
+    "start": "tsx routine-combination.ts --input input.json",
+    "start:debug": "tsx routine-combination.ts --input input.json --debug"
   },
   "keywords": [],
   "author": "",

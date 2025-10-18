@@ -6,7 +6,7 @@
     ],
     "lab": [{ "id": "L1", "start": "08:30:AM", "end": "11:30:AM", "slot": 1 }]
   },
-  "weekDays": ["Sat", "Mon", "Wed", "Fri"],
+  "weekDays": ["Sat", "Sun", "Mon", "Tue", "Wed", "Fri"],
   "weekendDays": [],
   "rooms": {
     "theory": {
@@ -30,6 +30,10 @@
     "223": {
       "courseCode": "CSE209",
       "sections": 1
+    },
+    "231": {
+      "courseCode": "CSE210",
+      "sections": 2
     }
   },
   "labCourseSections": {
@@ -44,6 +48,10 @@
     "223": {
       "courseCode": "CSE209",
       "labSections": 2
+    },
+    "231": {
+      "courseCode": "CSE210",
+      "labSections": 4
     }
   }
 }

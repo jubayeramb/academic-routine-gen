@@ -101,23 +101,34 @@ npx ts-node routine-combinatino.ts
 
 ### Running the Scheduler
 
-Default input file (input.json):
+**Normal Mode** (default):
 
 ```bash
-npx ts-node routine-combinatino.ts
+# With sample input
+pnpm run test
+
+# With main input
+pnpm start
+
+# Custom input
+tsx routine-combination.ts --input your-file.json
 ```
 
-Custom input file:
+**Debug Mode** (shows detailed simulation checkpoints):
 
 ```bash
-npx ts-node routine-combinatino.ts --input sample-input.json
+# With sample input
+pnpm run debug
+
+# With main input
+pnpm run start:debug
+
+# Custom input with debug flag
+tsx routine-combination.ts --input your-file.json --debug
+# or short form: -d
 ```
 
-Or with short flag:
-
-```bash
-npx ts-node routine-combinatino.ts -i custom-input.json
-```
+📖 See [DEBUG-GUIDE.md](./DEBUG-GUIDE.md) for detailed debug mode documentation.
 
 ## Output
 
